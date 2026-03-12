@@ -1,0 +1,15 @@
+# SSL certificates
+certs/
+config/web/keys/
+
+# Jitsi runtime config/data
+config/prosody/data/
+config/jicofo/
+config/jvb/
+config/letsencrypt/
+
+# Environment
+.env
+
+# OS
+.DS_Store

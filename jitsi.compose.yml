@@ -1,0 +1,106 @@
+services:
+  # XMPP Server
+  prosody:
+    image: jitsi/prosody:stable
+    restart: unless-stopped
+    ports:
+      - "5280:5280"
+    volumes:
+      - ./config/prosody:/config
+    environment:
+      - XMPP_DOMAIN=${DOMAIN_URL}
+      - XMPP_AUTH_DOMAIN=auth.${DOMAIN_URL}
+      - XMPP_BOSH_URL_BASE=http://prosody:5280
+      - XMPP_MUC_DOMAIN=muc.${DOMAIN_URL}
+      - XMPP_INTERNAL_MUC_DOMAIN=internal-muc.${DOMAIN_URL}
+      - JICOFO_COMPONENT_SECRET=uGSvO5uYi0u7u61HHti9vguqorUqQaQXwLpxjppkYSsJZbPbqJnImq2IR0niHSnQ
+      - JICOFO_AUTH_USER=focus
+      - JICOFO_AUTH_PASSWORD=uGSvO5uYi0u7u61HHti9vguqorUqQaQXwLpxjppkYSsJZbPbqJnImq2IR0niHSnQ
+      - JVB_AUTH_USER=jvb
+      - JVB_AUTH_PASSWORD=uGSvO5uYi0u7u61HHti9vguqorUqQaQXwLpxjppkYSsJZbPbqJnImq2IR0niHSnQ
+    networks:
+      meet:
+        aliases:
+          - xmpp.${DOMAIN_URL}
+
+  # Web Server (Nginx + UI)
+  web:
+    image: jitsi/web:stable
+    restart: unless-stopped
+    ports:
+      - "8090:80"
+      - "8091:443"
+    volumes:
+      - ./config/web:/config
+      - ./config/letsencrypt:/etc/letsencrypt
+      - ./branding/99-custom-branding:/etc/cont-init.d/99-custom-branding:ro
+      - ./config/web/branding-logo.png:/usr/share/jitsi-meet/images/branding-logo.png:ro
+    environment:
+      - PUBLIC_URL=https://${DOMAIN_URL}
+      - XMPP_SERVER=prosody
+      - XMPP_DOMAIN=${DOMAIN_URL}
+      - XMPP_BOSH_URL_BASE=http://prosody:5280
+      - ENABLE_LETSENCRYPT=0
+      - LETSENCRYPT_EMAIL=salemaffa@gmail.com
+    depends_on:
+      - prosody
+    networks:
+      meet:
+
+  # Jicofo (Focus Component)
+  jicofo:
+    image: jitsi/jicofo:stable
+    restart: unless-stopped
+    volumes:
+      - ./config/jicofo:/config
+    environment:
+      - XMPP_SERVER=prosody
+      - XMPP_DOMAIN=${DOMAIN_URL}
+      - XMPP_AUTH_DOMAIN=auth.${DOMAIN_URL}
+      - XMPP_INTERNAL_MUC_DOMAIN=internal-muc.${DOMAIN_URL}
+      - JICOFO_COMPONENT_SECRET=uGSvO5uYi0u7u61HHti9vguqorUqQaQXwLpxjppkYSsJZbPbqJnImq2IR0niHSnQ
+      - JICOFO_AUTH_USER=focus
+      - JICOFO_AUTH_PASSWORD=uGSvO5uYi0u7u61HHti9vguqorUqQaQXwLpxjppkYSsJZbPbqJnImq2IR0niHSnQ
+    depends_on:
+      - prosody
+    networks:
+      meet:
+
+  # Jitsi Video Bridge
+  jvb:
+    image: jitsi/jvb:stable
+    restart: unless-stopped
+    ports:
+      - "10000:10000/udp"
+      - "4443:4443/tcp"
+    volumes:
+      - ./config/jvb:/config
+    environment:
+      - XMPP_SERVER=prosody
+      - XMPP_AUTH_DOMAIN=auth.${DOMAIN_URL}
+      - XMPP_INTERNAL_MUC_DOMAIN=internal-muc.${DOMAIN_URL}
+      - JVB_AUTH_USER=jvb
+      - JVB_AUTH_PASSWORD=uGSvO5uYi0u7u61HHti9vguqorUqQaQXwLpxjppkYSsJZbPbqJnImq2IR0niHSnQ
+      - JVB_ADVERTISE_IPS=195.35.1.117
+    depends_on:
+      - prosody
+    networks:
+      meet:
+
+  nginx-proxy:
+    image: nginx:alpine
+    container_name: nginx-proxy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx-proxy.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./certs:/etc/nginx/certs:ro
+    depends_on:
+      - web
+    networks:
+      meet:
+
+networks:
+  meet:
+    driver: bridge

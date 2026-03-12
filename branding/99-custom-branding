@@ -1,0 +1,14 @@
+#!/bin/bash
+# Apply custom branding after Jitsi generates its config files
+
+# interface_config.js: hide Jitsi watermark, show custom brand
+sed -i 's/SHOW_JITSI_WATERMARK: true/SHOW_JITSI_WATERMARK: false/' /config/interface_config.js
+sed -i 's/SHOW_BRAND_WATERMARK: false/SHOW_BRAND_WATERMARK: true/' /config/interface_config.js
+sed -i "s|DEFAULT_WELCOME_PAGE_LOGO_URL: 'images/watermark.svg'|DEFAULT_WELCOME_PAGE_LOGO_URL: '/branding/logo.png'|" /config/interface_config.js
+
+# config.js: set custom logo
+echo "" >> /config/config.js
+echo "// Custom branding" >> /config/config.js
+echo "config.defaultLogoUrl = '/branding/logo.png';" >> /config/config.js
+
+echo "[custom-branding] Branding applied"
